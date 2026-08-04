@@ -1,7 +1,8 @@
 # 🚗 ARL ANPR Dashboard System
 
 <p align="center">
-  <img src="./Attock_Refinery_Limited_logo_(2024).png" alt="ARL Logo" width="140"/>
+  <img width="693" height="372" alt="Attock_Refinery_Limited_logo_(2024)" src="https://github.com/user-attachments/assets/83443fb7-84f4-4149-8a0b-e53ddb9c81a8" />
+
 </p>
 
 <p align="center">
