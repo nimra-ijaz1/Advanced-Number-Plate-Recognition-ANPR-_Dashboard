@@ -1,0 +1,1851 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ALPR Security Dashboard — ARL</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#1A1D23;--surface:#1D2127;--surface2:#22252D;
+  --border:rgba(255,255,255,0.05);--border2:rgba(255,255,255,0.1);
+  --text:#f3f4f6;--muted:#6b7280;--muted2:#9ca3af;
+  --green:#00E676;--red:#FF5252;--yellow:#FFC107;--blue:#4d9fff;
+  --green-dim:rgba(0,230,118,0.08);--red-dim:rgba(255,82,82,0.08);--yellow-dim:rgba(255,193,7,0.08);
+  --grad-top:#1A1D23;--grad-bottom:#22252D;
+}
+html[data-theme="light"]{
+  --bg:#F4F5F7;--surface:#FFFFFF;--surface2:#F0F1F4;
+  --border:rgba(15,23,42,0.08);--border2:rgba(15,23,42,0.14);
+  --text:#1a1d23;--muted:#6b7280;--muted2:#4b5563;
+  --green:#00A854;--red:#E0393E;--yellow:#B7791F;--blue:#2563eb;
+  --green-dim:rgba(0,168,84,0.08);--red-dim:rgba(224,57,62,0.08);--yellow-dim:rgba(183,121,31,0.08);
+  --grad-top:#F4F5F7;--grad-bottom:#E7E9ED;
+}
+html{scroll-behavior:smooth}
+body{background:linear-gradient(to bottom,var(--grad-top),var(--grad-bottom));font-family:'Segoe UI',system-ui,Arial,sans-serif;color:var(--text);font-size:14px;min-height:100vh;transition:background .25s ease,color .25s ease}
+
+/* ── THEME TOGGLE ── */
+.theme-toggle{display:inline-flex;align-items:center;gap:8px;background:var(--surface2);border:1px solid var(--border2);border-radius:20px;padding:4px 6px;cursor:pointer;user-select:none;transition:all .2s}
+.theme-toggle:hover{border-color:var(--green)}
+.theme-toggle .tt-track{position:relative;width:38px;height:20px;border-radius:20px;background:rgba(128,128,128,.3);flex-shrink:0}
+.theme-toggle .tt-knob{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--green);transition:left .2s ease;display:flex;align-items:center;justify-content:center;font-size:10px}
+html[data-theme="light"] .theme-toggle .tt-knob{left:20px}
+.theme-toggle .tt-label{font-size:11px;font-weight:800;color:var(--muted2);letter-spacing:.06em;text-transform:uppercase}
+
+/* ── SCROLLBAR ── */
+::-webkit-scrollbar{width:6px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:#2d3139;border-radius:6px}
+::-webkit-scrollbar-thumb:hover{background:#3d4149}
+
+/* ── UPLOAD BAR ── */
+
+
+/* ── HEADER ── */
+.header{background:var(--surface);border-bottom:1px solid var(--border);padding:18px 28px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.header-left{display:flex;align-items:center;gap:20px}
+.arl-logo{display:flex;align-items:center;gap:10px}
+.arl-hex{position:relative;width:56px;height:36px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.arl-hex svg{position:absolute;inset:0;width:100%;height:100%}
+.arl-hex span{position:relative;z-index:1;font-size:11px;font-weight:900;color:var(--text);letter-spacing:.05em;font-style:italic}
+.header-title{font-size:20px;font-weight:900;color:var(--text);letter-spacing:.06em;text-transform:uppercase;line-height:1.1}
+.header-sub{font-size:12px;color:var(--muted2);margin-top:3px;letter-spacing:.05em}
+.header-right{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.sys-badge{display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(0,230,118,.35);color:var(--green);background:rgba(0,230,118,.05);padding:3px 10px;border-radius:4px;font-size:10px;font-weight:800;letter-spacing:.1em}
+.sys-badge-dot{width:7px;height:7px;border-radius:50%;background:var(--green);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.live-clock{display:flex;align-items:center;gap:12px;margin-top:4px}
+.clock-date{font-size:12px;font-weight:900;color:var(--text);letter-spacing:.04em;font-variant-numeric:tabular-nums}
+.clock-time{font-size:13px;font-weight:900;color:var(--green);letter-spacing:.1em;font-variant-numeric:tabular-nums;border-left:1px solid var(--border2);padding-left:12px}
+.header-lastupdated{font-size:10px;color:var(--muted);font-weight:700;letter-spacing:.1em;text-transform:uppercase;margin-top:2px}
+
+/* ── ALERT BANNER ── */
+.alert-banner{margin:0 28px;padding:16px 22px;border-radius:12px;border:1px solid;display:flex;align-items:center;justify-content:space-between;gap:16px;transition:all .4s}
+.alert-banner.alert{background:var(--red-dim);border-color:rgba(255,82,82,.3)}
+.alert-banner.normal{background:var(--green-dim);border-color:rgba(0,230,118,.3)}
+.alert-left{display:flex;align-items:center;gap:12px}
+.alert-icon{font-size:20px;flex-shrink:0}
+.alert-text{font-size:16px;font-weight:900;letter-spacing:.02em;text-transform:uppercase}
+.alert-text.alert{color:var(--red)}.alert-text.normal{color:var(--green)}
+.live-feed-tag{display:flex;align-items:center;gap:6px;font-size:10px;font-weight:800;color:var(--muted2);letter-spacing:.12em;text-transform:uppercase}
+.live-dot{width:8px;height:8px;border-radius:50%;background:var(--green);animation:pulse 1.5s infinite}
+
+/* ── FILTERS ── */
+.filter-bar{background:var(--surface);border-radius:12px;border:1px solid var(--border);padding:18px 22px;display:flex;align-items:center;gap:20px;flex-wrap:wrap;margin:0 28px}
+.filter-group{display:flex;align-items:center;gap:10px}
+.filter-label{font-size:11px;font-weight:900;color:var(--muted2);text-transform:uppercase;letter-spacing:.12em;white-space:nowrap}
+.filter-date{background:var(--surface2);border:1px solid var(--border2);border-radius:6px;padding:7px 12px;color:var(--text);font-size:13px;font-family:inherit;font-weight:600;outline:none;font-variant-numeric:tabular-nums}
+.filter-date:focus{border-color:var(--green)}
+.filter-date::-webkit-calendar-picker-indicator{filter:invert(1) sepia(1) saturate(4) hue-rotate(90deg);width:20px;height:20px;cursor:pointer;opacity:0.9}
+.submit-btn{background:var(--green);color:#000;border:none;border-radius:4px;padding:8px 22px;font-size:12px;font-weight:900;cursor:pointer;letter-spacing:.08em;text-transform:uppercase}
+.submit-btn:hover{opacity:.9}
+.filter-divider{width:1px;height:32px;background:var(--border2);flex-shrink:0}
+.search-wrap{position:relative;flex:1;max-width:320px}
+.search-icon{position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:14px;color:var(--muted);pointer-events:none}
+.search-inp{background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:8px 12px 8px 34px;color:var(--text);font-size:13px;font-family:inherit;outline:none;width:100%;font-weight:500}
+.search-inp:focus{border-color:var(--green)}
+.search-inp::placeholder{color:var(--muted);opacity:.6}
+.pill-group{display:flex;gap:4px;flex-wrap:wrap}
+.pill{padding:5px 12px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;border:1px solid var(--border2);background:transparent;color:var(--muted2);transition:all .12s;white-space:nowrap;letter-spacing:.03em}
+.pill:hover{border-color:var(--green);color:var(--green)}
+.pill.active{background:var(--green);color:#000;border-color:var(--green)}
+.reset-btn{background:rgba(255,82,82,.12);color:var(--red);border:1px solid rgba(255,82,82,.25);border-radius:6px;padding:7px 14px;font-size:12px;font-weight:700;cursor:pointer;letter-spacing:.05em}
+.reset-btn:hover{background:rgba(255,82,82,.2)}
+
+/* ── MAIN CONTENT ── */
+.main{padding:0 28px 48px;display:flex;flex-direction:column;gap:24px;margin-top:22px}
+.section-title{font-size:11px;font-weight:900;color:var(--muted2);letter-spacing:.25em;text-transform:uppercase;display:flex;align-items:center;gap:8px;margin-bottom:14px}
+.section-title-accent{width:14px;height:2px;background:var(--green);border-radius:2px;display:inline-block}
+
+/* ── KPI CARDS ROW 1 ── */
+.kpi-row{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.kpi-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:28px 28px 24px;overflow:hidden;position:relative;transition:all .2s;cursor:default}
+.kpi-card:hover{background:var(--surface2);transform:translateY(-1px)}
+.kpi-card.highlight{border-bottom:3px solid var(--green)}
+.kpi-label{font-size:11px;font-weight:900;color:var(--muted2);text-transform:uppercase;letter-spacing:.2em;margin-bottom:16px}
+.kpi-value{font-size:52px;font-weight:900;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.kpi-value.white{color:var(--text)}
+.kpi-value.green{color:var(--green)}
+.kpi-bar{position:absolute;right:28px;top:50%;transform:translateY(-50%);width:2px;height:40px;background:var(--border2);border-radius:2px}
+
+/* ── SECURITY CARDS ROW 2 ── */
+.sec-row{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+.sec-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:22px 24px;display:flex;align-items:center;justify-content:space-between;gap:16px;transition:all .2s;overflow:hidden}
+.sec-card.crit{background:var(--red-dim);border-left:4px solid var(--red)}
+.sec-card.warn{background:var(--yellow-dim);border-left:4px solid var(--yellow)}
+.sec-card.ok{border-left:4px solid var(--green)}
+.sec-icon-wrap{padding:10px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0}
+.sec-icon-wrap.crit{background:rgba(255,82,82,.15)}.sec-icon-wrap.warn{background:rgba(255,193,7,.15)}.sec-icon-wrap.ok{background:rgba(0,230,118,.12)}
+.sec-label{font-size:12px;font-weight:900;color:var(--text);text-transform:uppercase;letter-spacing:.1em}
+.sec-value{font-size:44px;font-weight:900;font-variant-numeric:tabular-nums;line-height:1}
+.sec-value.crit{color:var(--red)}.sec-value.warn{color:var(--yellow)}
+.sec-zero{font-size:10px;font-weight:900;color:var(--green);letter-spacing:.1em;font-style:italic}
+
+/* ── CATEGORY CARDS ── */
+
+
+
+
+
+/* ── CATEGORY CARDS (UPGRADED) ── */
+.cat-grid{
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:16px;
+}
+
+/* CARD */
+.cat-card{
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:14px;
+  padding:24px;
+  overflow:hidden;
+  transition:all .2s ease;
+  cursor:default;
+  min-height:140px;
+}
+
+/* HOVER EFFECT */
+.cat-card:hover{
+  background:var(--surface2);
+  border-color:var(--border2);
+  transform:translateY(-2px);
+  box-shadow:0 6px 18px rgba(0,0,0,0.25);
+}
+
+.cat-card:hover .cat-icon-wrap{
+  background:var(--green);
+  color:#000000;
+}
+
+/* ICON */
+.cat-icon-row{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  margin-bottom:16px;
+}
+
+.cat-icon-wrap{
+  background:var(--surface2);
+  border-radius:8px;
+  padding:10px;
+  font-size:16px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  transition:all .2s ease;
+  flex-shrink:0;
+}
+
+/* CATEGORY NAME */
+.cat-name{
+  font-size:16px;
+  font-weight:900;
+  color:var(--muted2);
+  text-transform:uppercase;
+  letter-spacing:.08em;
+  line-height:1.2;
+}
+
+/* STATS GRID */
+.cat-stats{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:10px;
+  margin-top:12px;
+}
+
+/* LABEL */
+.cat-stat-label{
+  font-size:14px;
+  font-weight:900;
+  color:var(--muted);
+  text-transform:uppercase;
+  letter-spacing:.1em;
+  margin-bottom:3px;
+}
+
+/* VALUE */
+.cat-stat-val{
+  font-size:16px;
+  font-weight:900;
+  font-variant-numeric:tabular-nums;
+  color:var(--text);
+
+}
+
+/* COLORS */
+.cat-stat-val.green{
+  color:var(--green);
+}
+
+.cat-stat-val.dim{
+  color:var(--muted);
+  font-size:14px;
+  font-weight:700;
+}
+
+
+
+
+
+
+
+/* ── BOTTOM GRID ── */
+.bottom-grid{display:grid;grid-template-columns:3fr 2fr;gap:20px}
+
+/* ── TABLE CARD ── */
+.table-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden}
+.table-card-header{padding:16px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.table-card-title{font-size:13px;font-weight:900;color:var(--text);letter-spacing:.05em;text-transform:uppercase}
+.export-btn{background:rgba(77,159,255,.12);color:var(--blue);border:1px solid rgba(77,159,255,.25);border-radius:5px;padding:5px 12px;font-size:12px;font-weight:700;cursor:pointer;letter-spacing:.04em}
+.export-btn:hover{background:rgba(77,159,255,.2)}
+.tbl-wrap{overflow-x:auto;max-height:420px;overflow-y:auto}
+table{width:100%;border-collapse:collapse}
+thead th{padding:13px 18px;text-align:left;font-size:16px;font-weight:900;letter-spacing:.12em;text-transform:uppercase;color:var(--muted2);border-bottom:1px solid var(--border);background:var(--surface2);position:sticky;top:0;z-index:5;white-space:nowrap}
+thead th.right{text-align:right}
+tbody tr{border-bottom:1px solid var(--border);transition:background .1s}
+tbody tr:nth-child(even){background:var(--surface2)}
+tbody tr:hover{background:rgba(0,230,118,.04)}
+tbody td{padding:13px 18px;font-size:18px;color:var(--text)}
+tbody td.right{text-align:right}
+.plate-mono{font-family:'Courier New',monospace;font-weight:900;font-size:18px;letter-spacing:.08em;color:var(--text)}
+.cat-name-cell{font-weight:700;font-size:16px}
+.num-cell{font-variant-numeric:tabular-nums;font-weight:700;font-size:18px;opacity:.7}
+.green-num{color:var(--green);font-weight:900;font-size:18px}
+.status-pill{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:6px;font-size:16px;font-weight:800;letter-spacing:.04em}
+.sp-reg{background:rgba(0,230,118,.1);color:var(--green)}.sp-unreg{background:rgba(255,193,7,.1);color:var(--yellow)}.sp-black{background:rgba(255,82,82,.1);color:var(--red)}
+.dir-pill{display:inline-flex;align-items:center;padding:3px 9px;border-radius:6px;font-size:16px;font-weight:800}
+.dp-in{background:rgba(0,230,118,.1);color:var(--green)}.dp-out{background:rgba(255,82,82,.1);color:var(--red)}
+.pagination{display:flex;align-items:center;justify-content:space-between;padding:12px 18px;border-top:1px solid var(--border)}
+.page-info{font-size:16px;color:var(--muted);font-weight:600}
+.page-btns{display:flex;gap:5px}
+.page-btn{background:var(--surface2);border:1px solid var(--border);color:var(--muted2);border-radius:5px;padding:5px 11px;font-size:16px;font-weight:700;cursor:pointer;transition:all .12s}
+.page-btn:hover,.page-btn.active{background:var(--green);color:#000;border-color:var(--green)}
+.page-btn:disabled{opacity:.3;cursor:not-allowed}
+
+
+
+
+
+
+
+
+/* ── ALERT FEED ── */
+.alert-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden}
+.alert-card-header{padding:14px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.alert-card-title{font-size:12px;font-weight:900;color:var(--red);text-transform:uppercase;letter-spacing:.12em}
+.alert-badge{background:rgba(255,82,82,.12);color:var(--red);border:1px solid rgba(255,82,82,.2);padding:3px 10px;border-radius:4px;font-size:11px;font-weight:800}
+.alert-feed-item{padding:16px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:12px;transition:background .1s}
+.alert-feed-item:hover{background:var(--surface2)}
+.alert-feed-item:last-child{border-bottom:none}
+.alert-plate{font-family:'Courier New',monospace;font-size:13px;font-weight:900;letter-spacing:.08em;color:var(--text);margin-bottom:5px;display:flex;align-items:center;gap:8px}
+.alert-sev-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.alert-sev-dot.crit{background:var(--red)}.alert-sev-dot.warn{background:var(--yellow)}
+.alert-type{font-size:10px;font-weight:900;color:var(--muted2);text-transform:uppercase;letter-spacing:.08em}
+.alert-time{font-size:11px;font-weight:800;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.view-all-btn{width:100%;background:transparent;border:none;padding:14px;font-size:10px;font-weight:900;color:var(--muted2);cursor:pointer;letter-spacing:.12em;text-transform:uppercase;transition:color .1s}
+.view-all-btn:hover{color:var(--text)}
+
+/* ── CHARTS SECTION ── */
+.charts-row{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.chart-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden}
+.chart-header{padding:16px 20px 12px;border-bottom:1px solid var(--border)}
+.chart-title{font-size:13px;font-weight:800;color:var(--text)}
+.chart-sub{font-size:11px;color:var(--muted2);margin-top:2px}
+.chart-body{padding:14px 16px}
+canvas{display:block;width:100%}
+.chart-legend{display:flex;flex-wrap:wrap;gap:10px;padding:10px 16px;border-top:1px solid var(--border)}
+.legend-item{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted2)}
+.legend-sq{width:10px;height:10px;border-radius:2px;flex-shrink:0}
+.legend-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.chart-body{
+  padding: 14px 16px;
+}
+.chart-size{
+  height: 320px;   
+  width: 100%;
+}
+
+/* ── FOOTER ── */
+.footer{background:var(--surface);border-top:1px solid var(--border);padding:14px 28px;display:flex;align-items:center;justify-content:center;gap:20px;font-size:12px;color:var(--muted)}
+.footer-div{width:1px;height:12px;background:var(--border2)}
+
+/* ── RESPONSIVE ── */
+@media(max-width:1400px){.cat-grid{grid-template-columns:repeat(4,1fr)}}
+@media(max-width:1100px){.kpi-row{grid-template-columns:repeat(3,1fr)}.bottom-grid{grid-template-columns:1fr}.cat-grid{grid-template-columns:repeat(3,1fr)}.charts-row{grid-template-columns:1fr 1fr}}
+@media(max-width:768px){.kpi-row,.sec-row{grid-template-columns:1fr}.cat-grid{grid-template-columns:repeat(2,1fr)}.charts-row{grid-template-columns:1fr}.filter-divider{display:none}.search-wrap{max-width:100%}}
+
+
+
+
+
+
+
+
+
+</style>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style id="loginStyles">
+#loginOverlay{position:fixed;inset:0;z-index:9999;background:#0d1117;display:flex;align-items:center;justify-content:center;font-family:'Segoe UI',system-ui,sans-serif;overflow:hidden;transition:opacity .4s ease}
+#loginOverlay.hidden{opacity:0;pointer-events:none}
+#loginOverlay::before{content:'';position:absolute;inset:0;background-image:linear-gradient(rgba(34,197,94,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(34,197,94,.04) 1px,transparent 1px);background-size:40px 40px;pointer-events:none}
+.l-orb{position:absolute;border-radius:50%;filter:blur(80px);pointer-events:none;animation:lDrift 8s ease-in-out infinite alternate}
+.l-orb1{width:550px;height:550px;background:rgba(34,197,94,.08);top:-150px;left:-150px}
+.l-orb2{width:480px;height:480px;background:rgba(16,185,129,.06);bottom:-120px;right:-120px;animation-delay:-4s}
+@keyframes lDrift{from{transform:translate(0,0)}to{transform:translate(30px,20px)}}
+@keyframes lPulse{0%,100%{opacity:1}50%{opacity:.25}}
+.l-card{position:relative;z-index:1;width:560px;background:rgba(22,27,34,.97);border:1px solid rgba(255,255,255,.08);border-radius:20px;padding:64px 56px 52px;box-shadow:0 0 0 1px rgba(34,197,94,.08),0 25px 60px rgba(0,0,0,.7),0 0 80px rgba(34,197,94,.05);backdrop-filter:blur(20px)}
+.l-card::before{content:'';position:absolute;top:0;left:40px;right:40px;height:3px;background:linear-gradient(90deg,transparent,#22c55e,transparent);border-radius:0 0 4px 4px}
+.l-logo-wrap{display:flex;flex-direction:column;align-items:center;gap:12px;margin-bottom:32px}
+.l-logo-img{width:150px;height:auto;filter:drop-shadow(0 0 12px rgba(34,197,94,.3));border-radius:6px;background:#fff;padding:10px 16px}
+.l-title{font-size:24px;font-weight:700;color:#fff;letter-spacing:.5px;text-align:center;line-height:1.3}
+.l-sub{font-size:13px;color:#4caf50;letter-spacing:2px;text-transform:uppercase;font-weight:600;text-align:center}
+.l-divider{height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.08),transparent);margin-bottom:28px}
+.l-field{margin-bottom:22px}
+.l-field label{display:block;font-size:13px;font-weight:600;color:#8b949e;letter-spacing:.8px;text-transform:uppercase;margin-bottom:7px}
+.l-wrap{position:relative}
+.l-wrap .l-icon{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:#4b5563;pointer-events:none;transition:color .2s}
+.l-wrap:focus-within .l-icon{color:#22c55e}
+.l-input{width:100%;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:15px 14px 15px 46px;color:#e6edf3;font-size:15px;font-family:inherit;outline:none;transition:border-color .2s,box-shadow .2s,background .2s}
+.l-input:focus{border-color:#22c55e;background:rgba(34,197,94,.05);box-shadow:0 0 0 3px rgba(34,197,94,.1)}
+.l-input::placeholder{color:#4b5563}
+.l-eye{position:absolute;right:14px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;color:#4b5563;padding:0;display:flex;align-items:center;transition:color .2s}
+.l-eye:hover{color:#22c55e}
+.l-forgot{text-align:right;margin-top:-12px;margin-bottom:26px}
+.l-forgot a{font-size:12px;color:#4b5563;text-decoration:none;transition:color .2s}
+.l-forgot a:hover{color:#22c55e}
+.l-btn{width:100%;padding:16px;background:linear-gradient(135deg,#16a34a,#22c55e);border:none;border-radius:10px;color:#fff;font-size:15px;font-weight:700;letter-spacing:1px;text-transform:uppercase;cursor:pointer;transition:opacity .2s,transform .1s,box-shadow .2s;box-shadow:0 4px 20px rgba(34,197,94,.3)}
+.l-btn:hover{opacity:.92;box-shadow:0 6px 28px rgba(34,197,94,.4)}
+.l-btn:active{transform:scale(.98)}
+.l-error{display:none;background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);border-radius:8px;padding:10px 14px;font-size:13px;color:#f87171;margin-bottom:16px;text-align:center}
+.l-footer{text-align:center;font-size:12px;color:#3d444d;margin-top:36px;letter-spacing:.3px}
+</style>
+
+<style id="hmStyles">
+.hm-section{padding:0 24px 28px}
+.hm-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px 24px}
+.hm-title{font-size:14px;font-weight:700;color:var(--text);margin-bottom:3px}
+.hm-sub{font-size:12px;color:var(--muted);margin-bottom:14px}
+.hm-grid{display:grid;grid-template-columns:46px repeat(24,1fr);gap:3px;overflow-x:auto;padding-bottom:4px}
+.hm-hlabel{font-size:10px;color:var(--muted);text-align:center;padding-bottom:3px;font-weight:600}
+.hm-rlabel{font-size:11px;color:var(--muted);display:flex;align-items:center;font-weight:600;white-space:nowrap}
+.hm-cell{height:24px;border-radius:4px;cursor:pointer;transition:transform .1s,box-shadow .1s}
+.hm-cell:hover{transform:scale(1.2);box-shadow:0 0 10px rgba(0,230,118,.5);z-index:10;position:relative}
+.hm-legend{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:11px;color:var(--muted)}
+.hm-leg-bar{display:flex;gap:2px}
+.hm-leg-bar span{width:18px;height:10px;border-radius:2px;display:inline-block}
+#cvTip{position:fixed;z-index:9999;background:rgba(22,27,34,.97);border:1px solid rgba(0,230,118,.35);
+  border-radius:8px;padding:9px 13px;font-size:12px;color:#e6edf3;pointer-events:none;display:none;
+  box-shadow:0 4px 20px rgba(0,0,0,.55);font-family:'Segoe UI',system-ui,sans-serif;line-height:1.7;min-width:160px}
+#refreshFlash{position:fixed;top:0;left:0;right:0;z-index:9900;
+  background:linear-gradient(90deg,#16a34a,#22c55e,#16a34a);
+  color:#fff;text-align:center;font-size:13px;font-weight:700;
+  padding:8px;letter-spacing:.6px;pointer-events:none;
+  transition:opacity .7s ease;font-family:'Segoe UI',system-ui,sans-serif;display:none}
+</style>
+</head>
+<body>
+
+<div id="loginOverlay">
+  <div class="l-orb l-orb1"></div>
+  <div class="l-orb l-orb2"></div>
+  <div class="l-card">
+    <div class="l-logo-wrap">
+      <img class="l-logo-img" src="image/Attock_Refinery_Limited_logo_(2024).png" alt="ARL Logo">
+      <div>
+        <div class="l-title">Attock Refinery Limited</div>
+        <div class="l-sub">ANPR Dashboard</div>
+      </div>
+    </div>
+    <div class="l-divider"></div>
+    <div class="l-error" id="lError">Invalid username or password</div>
+    <div class="l-field">
+      <label for="lUser">Username</label>
+      <div class="l-wrap">
+        <input class="l-input" type="text" id="lUser" placeholder="Enter your username" autocomplete="username">
+        <svg class="l-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+      </div>
+    </div>
+    <div class="l-field">
+      <label for="lPass">Password</label>
+      <div class="l-wrap">
+        <input class="l-input" type="password" id="lPass" placeholder="Enter your password" autocomplete="current-password">
+        <svg class="l-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        <button class="l-eye" type="button" onclick="lTogglePw()">
+          <svg id="lEyeIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="l-forgot"><a href="#">Forgot password?</a></div>
+    <button class="l-btn" onclick="lSubmit()">Sign In</button>
+    <div class="l-footer">© 2025 Attock Refinery Limited · All rights reserved</div>
+  </div>
+</div>
+
+
+<!-- HEADER -->
+<header class="header">
+  <div class="header-left">
+    <div class="arl-logo">
+      <div class="arl-hex">
+        <svg viewBox="0 0 100 60" xmlns="http://www.w3.org/2000/svg">
+          <polygon points="15,0 85,0 100,30 85,60 15,60 0,30" style="fill:var(--surface2);stroke:var(--border2)" stroke-width="3"/>
+        </svg>
+        <span>ARL</span>
+      </div>
+    </div>
+    <div>
+      <div class="header-title">Vehicle ANPR Security Dashboard</div>
+      <div class="header-sub">Automated License Plate Recognition · Attock Oil Refinery Limited</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div style="display:flex;align-items:center;gap:10px">
+      <span class="sys-badge"><span class="sys-badge-dot"></span> SYSTEM STATUS: ACTIVE</span>
+      <div class="live-clock">
+        <span class="clock-date" id="clockDate">—</span>
+        <span class="clock-time" id="clockTime">—</span>
+      </div>
+      <div class="theme-toggle" id="themeToggle" onclick="toggleTheme()" title="Switch dark/light mode">
+        <span class="tt-label" id="themeLabel">DARK</span>
+        <span class="tt-track"><span class="tt-knob" id="themeKnob">🌙</span></span>
+      </div>
+    </div>
+    <div class="header-lastupdated">Last Updated: <span id="lastUpdated">—</span></div>
+  </div>
+</header>
+
+<!-- SPACER -->
+<div style="height:16px"></div>
+
+<!-- ALERT BANNER -->
+<div class="alert-banner alert" id="alertBanner">
+  <div class="alert-left">
+    <span class="alert-icon" id="alertIcon">⚠</span>
+    <span class="alert-text alert" id="alertText">Loading…</span>
+  </div>
+  <div class="live-feed-tag">
+    <span class="live-dot"></span>
+    LIVE SOC FEED
+  </div>
+</div>
+
+<div style="height:16px"></div>
+
+<!-- FILTER BAR -->
+<div class="filter-bar">
+  <div class="filter-group" style="gap:6px;align-items:center">
+    <span class="filter-label">Date</span>
+    <div style="display:flex;align-items:center;background:var(--surface2);border:1px solid var(--border2);border-radius:8px;overflow:hidden;height:36px">
+      <input type="date" class="filter-date" id="dateFrom"
+        style="border:none;border-radius:0;background:transparent;padding:0 10px;height:100%;font-size:13px"
+        title="From date">
+      <span style="color:#4b5563;font-size:12px;font-weight:600;padding:0 4px">→</span>
+      <input type="date" class="filter-date" id="dateTo"
+        style="border:none;border-radius:0;background:transparent;padding:0 10px;height:100%;font-size:13px"
+        title="To date">
+    </div>
+    <input type="date" class="filter-date" id="dateInput"
+      style="display:none">
+    <button class="submit-btn" onclick="handleDateSubmit()">APPLY</button>
+    <button onclick="clearDateFilter()"
+      style="height:34px;padding:0 14px;background:transparent;border:1px solid var(--border2);border-radius:6px;color:var(--muted);font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;letter-spacing:.05em;transition:all .2s"
+      onmouseover="this.style.borderColor='#22c55e';this.style.color='#22c55e'"
+      onmouseout="this.style.borderColor='var(--border2)';this.style.color='var(--muted)'">RESET</button>
+  </div>
+  <div class="filter-divider"></div>
+  <div class="filter-group">
+    <span class="filter-label">Category</span>
+    <div class="pill-group" id="catPills"></div>
+  </div>
+  <div class="filter-divider"></div>
+  <div class="filter-group">
+    <span class="filter-label">Status</span>
+    <div class="pill-group" id="statusPills"></div>
+  </div>
+  <div class="filter-divider"></div>
+  <div class="filter-group">
+    <span class="filter-label">Direction</span>
+    <div class="pill-group" id="dirPills"></div>
+  </div>
+  <div class="filter-divider"></div>
+  <div class="filter-group" style="flex:1">
+    <div class="search-wrap">
+      <span class="search-icon">🔍</span>
+      <input type="text" class="search-inp" id="searchInp" placeholder="Search Vehicle…" oninput="applyFilters()">
+    </div>
+  </div>
+  <button class="reset-btn" onclick="resetFilters()">✕ Reset</button>
+</div>
+
+<!-- MAIN -->
+<div class="main">
+
+  <!-- ROW 1: KPI CARDS -->
+  <section>
+    <div class="section-title"><span class="section-title-accent"></span> Primary Indicators</div>
+    <div class="kpi-row">
+      <div class="kpi-card">
+        <div class="kpi-label">Total Entries Today</div>
+        <div class="kpi-value white" id="kpiIn">—</div>
+        <div class="kpi-bar"></div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Total Exits Today</div>
+        <div class="kpi-value white" id="kpiOut">—</div>
+        <div class="kpi-bar"></div>
+      </div>
+      <div class="kpi-card highlight">
+        <div class="kpi-label">Currently Inside Facility</div>
+        <div class="kpi-value green" id="kpiInside">—</div>
+        <div class="kpi-bar"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ROW 2: SECURITY CARDS -->
+  <section>
+    <div class="section-title"><span class="section-title-accent"></span> Security Status</div>
+    <div class="sec-row">
+      <div class="sec-card" id="secCardBlack">
+        <div style="display:flex;align-items:center;gap:14px">
+          <div class="sec-icon-wrap crit">🚫</div>
+          <span class="sec-label">Blacklisted Vehicles</span>
+        </div>
+        <div>
+          <div class="sec-value crit" id="kpiBlack">—</div>
+        </div>
+      </div>
+      <div class="sec-card" id="secCardUnreg">
+        <div style="display:flex;align-items:center;gap:14px">
+          <div class="sec-icon-wrap warn">⚠️</div>
+          <span class="sec-label">Unregistered Vehicles</span>
+        </div>
+        <div>
+          <div class="sec-value warn" id="kpiUnreg">—</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ROW 3: CATEGORY CARDS -->
+  <section>
+    <div class="section-title"><span class="section-title-accent"></span> Vehicle Category Distribution</div>
+    <div class="cat-grid" id="catCards"></div>
+  </section>
+
+  <!-- ROW 4: CHARTS -->
+  <section>
+    <div class="section-title"><span class="section-title-accent"></span> Traffic Analysis</div>
+    <div class="charts-row">
+      <div class="chart-card">
+        <div class="chart-header"><div class="chart-title">Hourly Traffic Flow</div><div class="chart-sub">IN vs OUT vehicles per hour</div></div>
+        <div class="chart-body"><canvas id="chartHourly" height="200"></canvas></div>
+        <div class="chart-legend"><span class="legend-item"><span class="legend-sq" style="background:var(--green)"></span>IN</span><span class="legend-item"><span class="legend-sq" style="background:var(--red)"></span>OUT</span></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-header"><div class="chart-title">Category Split</div><div class="chart-sub">Vehicle type breakdown</div></div>
+        <div class="chart-body"><canvas id="chartDonut" height="200"></canvas></div>
+        <div class="chart-legend" id="donutLegend"></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-header"><div class="chart-title">Peak Activity Hours</div><div class="chart-sub">Top hours ranked by volume</div></div>
+        <div class="chart-body"><canvas id="chartPeak" height="200"></canvas></div>
+      </div>
+
+
+  <!-- BAR CHART CARD -->
+  <div class="chart-card">
+    <div class="chart-header">
+      <div class="chart-title">Category Overview</div>
+      <div class="chart-sub">Graph analysis</div>
+    </div>
+
+    <div class="chart-body">
+      <canvas id="barChart"></canvas>
+    </div>
+  </div>
+
+</div>
+    </div>
+  </section>
+
+
+
+
+  
+
+
+
+  </section>
+  <div id="cvTip"></div>
+  <div id="refreshFlash">🔄 Dashboard refreshed</div>
+
+  <!-- ROW 5: TABLE + ALERT FEED -->
+  <div class="bottom-grid">
+    <!-- CATEGORY SUMMARY TABLE -->
+    <div>
+      <div class="section-title"><span class="section-title-accent"></span> Detailed Log Summary</div>
+      <div class="table-card">
+        <div class="table-card-header">
+          <span class="table-card-title">📋 Category Summary</span>
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Category</th><th class="right">Total</th><th class="right">IN</th><th class="right">OUT</th><th class="right" style="color:var(--green)">On-Site</th></tr></thead>
+            <tbody id="catSummaryTable"></tbody>
+          </table>
+        </div>
+      </div>
+      <div style="margin-top:16px">
+        <div class="table-card-header" style="background:var(--surface);border:1px solid var(--border);border-radius:12px 12px 0 0;padding:14px 20px;display:flex;align-items:center;justify-content:space-between">
+          <span class="table-card-title">📋 Recent ANPR Records</span>
+          <button class="export-btn" onclick="exportCSV()">⬇ Export CSV</button>
+        </div>
+        <div class="table-card" style="border-radius:0 0 12px 12px;border-top:none">
+          <div class="tbl-wrap">
+            <table>
+              <thead><tr><th>#</th><th>Plate</th><th>Category</th><th>Date</th><th>Time</th><th>Direction</th><th>Status</th></tr></thead>
+              <tbody id="dataTable"></tbody>
+            </table>
+          </div>
+          <div class="pagination">
+            <span class="page-info" id="pageInfo">—</span>
+            <div class="page-btns">
+              <button class="page-btn" id="prevBtn" onclick="changePage(-1)">‹ Prev</button>
+              <span id="pageBtns" style="display:flex;gap:4px"></span>
+              <button class="page-btn" id="nextBtn" onclick="changePage(1)">Next ›</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CRITICAL INCIDENT LOG -->
+    <div>
+      <div class="section-title"><span class="section-title-accent"></span> Critical Incident Log</div>
+      <div class="alert-card">
+        <div class="alert-card-header">
+          <span class="alert-card-title">⚡ Live Anomaly Feed</span>
+          <span class="alert-badge" id="anomalyCount">0 incidents</span>
+        </div>
+        <div id="alertFeed"></div>
+        <button class="view-all-btn">VIEW FULL SYSTEM LOGS</button>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /main -->
+
+<footer class="footer">
+  <span>All data is real-time and auto-updated</span>
+  <div class="footer-div"></div>
+  <span>© 2025 Attock Oil Refinery Limited (ARL). All rights reserved.</span>
+  <div class="footer-div"></div>
+  <span id="footerCount">174 records loaded</span>
+</footer>
+
+<script>
+  
+// ══════════════════════════════════════════════════
+// SAMPLE DATA
+// ══════════════════════════════════════════════════
+
+
+// ══════════════════════════════════════════════════
+// THEME (dark/light)
+// ══════════════════════════════════════════════════
+function applyTheme(mode){
+    document.documentElement.setAttribute('data-theme', mode);
+    const label = document.getElementById('themeLabel');
+    const knob  = document.getElementById('themeKnob');
+    if(label) label.textContent = mode === 'light' ? 'LIGHT' : 'DARK';
+    if(knob)  knob.textContent  = mode === 'light' ? '☀️' : '🌙';
+    try{ localStorage.setItem('anpr_theme', mode); }catch(e){}
+}
+function toggleTheme(){
+    const current = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+    applyTheme(current === 'light' ? 'dark' : 'light');
+    // Canvas charts and Chart.js paint with hardcoded pixel colors, not
+    // CSS vars, so they need an explicit repaint on theme switch.
+    if (state.filtered) {
+        renderHourly(state.filtered);
+        renderDonut(state.filtered);
+        renderPeak(state.filtered);
+        updateBarChart(state.filtered);
+    }
+}
+(function initTheme(){
+    let saved = 'dark';
+    try{ saved = localStorage.getItem('anpr_theme') || 'dark'; }catch(e){}
+    applyTheme(saved);
+})();
+
+//const CATS=['Employee','Visitor','Vendor','Contractor','Pool Vehicle','Others'];
+// CATS is a LIVE list, fully data-driven — it starts empty and every
+// distinct STATUS value seen in the data (POOL, PRODUCT, OFFICIAL,
+// Blacklisted, Crude, anything) registers itself the moment it shows up,
+// via ensureCategory()/syncCategories() below. No fixed "Others" catch-all
+// bucket — whatever category doesn't exist yet just gets created.
+// Icons/colors are keyed by category NAME (not array index) so they stay
+// stable no matter where a category lands in the list.
+let CATS = [];
+
+// A few known statuses get a hand-picked icon/color so they look nice on
+// first sight. Anything not listed here still works fine — it just gets
+// the next color/icon from the fallback palette below instead.
+const CAT_ICON_MAP={'OFFICIAL':'🏢','POOL':'🅿️','PRODUCT':'📦','Blacklisted':'⛔'};
+const CAT_COLOR_MAP={'OFFICIAL':'#4d9fff','POOL':'#00E676','PRODUCT':'#f59e0b','Blacklisted':'#FF5252'};
+
+// Palette handed out to any brand-new category we've never seen before.
+const CAT_FALLBACK_ICONS=['🛢️','🚙','🚓','🏍️','🚛','🚐','🛺','🚕','🚜','⛽','🛻','🚲','🛵','📋','🔧'];
+const CAT_FALLBACK_COLORS=['#22d3ee','#f472b6','#84cc16','#fb923c','#e879f9','#38bdf8','#facc15','#c084fc','#4ade80','#fb7185','#818cf8','#2dd4bf'];
+let _catFallbackIdx=0;
+
+// Registers a category we haven't seen before: gives it an icon/color
+// (from the map above, or the next fallback one) and appends it to CATS —
+// that single line is what makes new KPI cards, donut/bar chart slices,
+// and category pills all appear automatically for brand-new statuses.
+function ensureCategory(cat){
+    if(!cat) return;
+    if(!CAT_ICON_MAP[cat]){
+        CAT_ICON_MAP[cat]=CAT_FALLBACK_ICONS[_catFallbackIdx % CAT_FALLBACK_ICONS.length];
+        CAT_COLOR_MAP[cat]=CAT_FALLBACK_COLORS[_catFallbackIdx % CAT_FALLBACK_COLORS.length];
+        _catFallbackIdx++;
+    }
+    if(!CATS.includes(cat)){
+        CATS.push(cat);
+    }
+}
+
+// Scans a batch of rows and auto-registers any new categories found.
+// Call this any time new data comes in (initial load, refresh, upload)
+// BEFORE render()/buildPills() so the new category shows up immediately.
+function syncCategories(data){
+    const seen=new Set();
+    (data||[]).forEach(d=>{ if(d && d.category) seen.add(d.category); });
+    seen.forEach(ensureCategory);
+}
+
+//state
+let state = {
+    raw: [],
+    filtered: [],
+    filters:{
+        category:'All',
+        status:'All',
+        direction:'All',
+        from:'',
+        to:'',
+        search:''
+    },
+    page:0,
+    perPage:10,
+    selectedCategory:null
+};
+
+// ══════════════════════════════════════════════════
+// FILTERS
+// ══════════════════════════════════════════════════
+function applyFilters() {
+  const f = state.filters;
+
+  f.search = document.getElementById('searchInp').value.toLowerCase().trim();
+
+  state.filtered = state.raw.filter(r => {
+
+    // ⭐ THIS IS THE MAIN FIX
+    if (state.selectedCategory && r.category !== state.selectedCategory) {
+      return false;
+    }
+
+    if (f.category !== 'All' && r.category !== f.category) return false;
+    if (f.status !== 'All' && r.status !== f.status) return false;
+    if (f.direction !== 'All' && r.direction !== f.direction) return false;
+    if (f.from && r.date < f.from) return false;
+    if (f.to && r.date > f.to) return false;
+
+    if (f.search &&
+        !(r.plate.toLowerCase().includes(f.search) ||
+          r.category.toLowerCase().includes(f.search))) {
+      return false;
+    }
+
+    return true;
+  });
+
+  state.page = 0;
+  render();
+}
+function setFilter(key,val){state.filters[key]=val;buildPills();applyFilters();}
+function resetFilters(){
+  state.filters={category:'All',status:'All',direction:'All',from:'',to:'',search:''};
+  document.getElementById('searchInp').value='';
+  buildPills();applyFilters();
+}
+function handleDateSubmit(){
+    const from = (document.getElementById('dateFrom')||{}).value;
+    const to   = (document.getElementById('dateTo')||{}).value;
+
+    if (!from) {
+        alert('Please select at least a start date.');
+        return;
+    }
+
+    // If only From is set, treat it as a single-day query.
+    // If both From and To are set, fetch From from server
+    // then filter client-side to the full range.
+    const endDate = to || from;
+    window._lastLoadedDate = from;
+    loadDashboard(from, endDate !== from ? endDate : null);
+}
+
+function clearDateFilter(){
+    const df = document.getElementById('dateFrom');
+    const dt = document.getElementById('dateTo');
+    if(df) df.value = '';
+    if(dt) dt.value = '';
+    // Reset to today
+    const today = new Date();
+    const todayStr = today.getFullYear()+'-'+
+        String(today.getMonth()+1).padStart(2,'0')+'-'+
+        String(today.getDate()).padStart(2,'0');
+    if(df) df.value = todayStr;
+    window._lastLoadedDate = todayStr;
+    loadDashboard(todayStr);
+}
+
+function showRefreshFlash(newCount){
+    let fl = document.getElementById('refreshFlash');
+    if(!fl){
+        fl = document.createElement('div');
+        fl.id = 'refreshFlash';
+        fl.style.cssText='position:fixed;top:0;left:0;right:0;z-index:9900;color:#fff;text-align:center;font-size:13px;font-weight:700;padding:8px;letter-spacing:.6px;pointer-events:none;transition:opacity .7s ease;font-family:Segoe UI,system-ui,sans-serif;display:none';
+        document.body.appendChild(fl);
+    }
+    const n = new Date();
+    const ts = String(n.getHours()).padStart(2,'0')+':'+
+               String(n.getMinutes()).padStart(2,'0')+':'+
+               String(n.getSeconds()).padStart(2,'0');
+    if (newCount > 0) {
+        fl.style.background = 'linear-gradient(90deg,#16a34a,#22c55e,#16a34a)';
+        fl.textContent = '🟢  ' + newCount + ' new record' + (newCount>1?'s':'') + ' added at ' + ts;
+    } else {
+        fl.style.background = 'rgba(55,65,81,0.95)';
+        fl.textContent = '🔄  Checked at ' + ts + ' — no new records';
+    }
+    fl.style.display='block'; fl.style.opacity='1';
+    setTimeout(()=>{ fl.style.opacity='0'; setTimeout(()=>fl.style.display='none',700); },3000);
+}
+
+async function loadDashboard(selectedDate, toDate) {
+    window._lastLoadedDate = selectedDate; // track for auto-refresh
+    try {
+        console.log("Fetching data for:", selectedDate);
+
+        const response = await fetch(`http://localhost:4000/api/anpr?date=${selectedDate}`);
+
+        if (!response.ok) throw new Error("HTTP Error: " + response.status);
+
+        const data = await response.json();
+
+        console.log("API response:", data);
+        console.log("Total records:", data.latestVehicles ? data.latestVehicles.length : 0);
+
+        const vehicles = Array.isArray(data.latestVehicles) ? data.latestVehicles : [];
+
+        state.raw = vehicles.map(d => {
+
+            // Server returns CAPTURE_DATE as 'YYYY-MM-DD' string.
+            // Use it directly — don't pass through new Date() which
+            // silently produces wrong results depending on Oracle format.
+            const dateStr = (d.CAPTURE_DATE || selectedDate).trim();
+
+            // Classify direction case-insensitively so 'ANPR IN',
+            // 'Anpr In', 'anpr in ' all correctly map to "IN".
+            const eb = (d.ENTERED_BY || "").trim().toUpperCase();
+            const direction = eb.includes("OUT") ? "OUT" : "IN";
+
+            return {
+                plate:       d.LICENSE_PLATE,
+                date:        dateStr,
+                displayDate: dateStr,
+                time:        d.CAPTURE_TIME || "",
+                vehicle:     d.VEHICLE_TYPE,
+                category:    d.STATUS || "Unspecified",
+                direction,
+                status:      d.STATUS || "Registered",
+                accuracy:    d.ACCURACY,
+                color:       d.COLOR,
+                enteredBy:   d.ENTERED_BY
+            };
+        });
+
+        // Auto-discover any categories not seen before so they show up
+        // in pills / cards / donut / table without touching this code again.
+        syncCategories(state.raw);
+
+        // Reset all filters when loading a new date
+        state.selectedCategory = null;
+        state.filters = {
+            category: 'All', status: 'All', direction: 'All',
+            from: '', to: '', search: ''
+        };
+
+        const searchEl = document.getElementById('searchInp');
+        if (searchEl) searchEl.value = '';
+
+        // If a toDate was provided (range mode), filter client-side
+        // to only rows within [selectedDate, toDate] inclusive.
+        if (toDate && toDate >= selectedDate) {
+            state.filtered = state.raw.filter(d => d.date >= selectedDate && d.date <= toDate);
+            console.log(`Range filter ${selectedDate} → ${toDate}: ${state.filtered.length} rows`);
+        } else {
+            state.filtered = [...state.raw];
+        }
+
+        render();
+
+        // Override KPI cards with server's accurate Oracle COUNT(*)
+        // totals — not the row count from the 20-row capped table query
+        set('kpiIn',     Number(data.totalEntries).toLocaleString());
+        set('kpiOut',    Number(data.totalExits).toLocaleString());
+        set('kpiInside', Number(data.currentlyInside).toLocaleString());
+
+        // Track latest time seen so auto-refresh can fetch delta only
+        const times = state.raw.map(r => r.time).filter(Boolean).sort();
+        if (times.length) window._lastKnownTime = times[times.length - 1];
+
+    } catch (err) {
+        console.error("loadDashboard error:", err);
+        alert("Failed to load data: " + err.message);
+    }
+}
+// ══════════════════════════════════════════════════
+// REFRESH DASHBOARD — called by auto-timer
+// Only fetches new records added since last load.
+// Does NOT reset filters or scroll position.
+// ══════════════════════════════════════════════════
+async function refreshDashboard() {
+    const date = window._lastLoadedDate;
+    if (!date) return;
+
+    try {
+        // Pass the latest known CAPTURE_TIME so server returns
+        // only records newer than what we already have.
+        const lastTime = window._lastKnownTime || '';
+        const url = `http://localhost:4000/api/anpr?date=${date}` +
+                    (lastTime ? `&after=${encodeURIComponent(lastTime)}` : '');
+
+        const response = await fetch(url);
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        const data = await response.json();
+
+        const vehicles = Array.isArray(data.latestVehicles) ? data.latestVehicles : [];
+
+        if (vehicles.length === 0) {
+            console.log('Auto-refresh: no new records');
+            showRefreshFlash(0);
+            return;
+        }
+
+        // Map new rows same way as loadDashboard
+        const newRows = vehicles.map(d => {
+            const dateStr = (d.CAPTURE_DATE || date).trim();
+            const eb = (d.ENTERED_BY || "").trim().toUpperCase();
+            const direction = eb.includes("OUT") ? "OUT" : "IN";
+            return {
+                plate:       d.LICENSE_PLATE,
+                date:        dateStr,
+                displayDate: dateStr,
+                time:        d.CAPTURE_TIME || "",
+                vehicle:     d.VEHICLE_TYPE,
+                category:    d.STATUS || "Unspecified",
+                direction,
+                status:      d.STATUS || "Registered",
+                accuracy:    d.ACCURACY,
+                color:       d.COLOR,
+                enteredBy:   d.ENTERED_BY
+            };
+        });
+
+        // Deduplicate: skip any plate+time combo already in state.raw
+        const existingKeys = new Set(state.raw.map(r => r.plate + '|' + r.time));
+        const brandNew = newRows.filter(r => !existingKeys.has(r.plate + '|' + r.time));
+
+        if (brandNew.length === 0) {
+            console.log('Auto-refresh: no new unique records');
+            showRefreshFlash(0);
+            return;
+        }
+
+        console.log(`Auto-refresh: ${brandNew.length} new record(s) added`);
+
+        // Auto-discover any brand-new category arriving in this batch.
+        syncCategories(brandNew);
+
+        // Prepend new rows (newest first) — preserve filters & scroll
+        state.raw = [...brandNew, ...state.raw];
+        state.filtered = [...brandNew, ...state.filtered];
+
+        // Update latest known time for next refresh delta
+        const times = brandNew.map(r => r.time).filter(Boolean).sort();
+        if (times.length) window._lastKnownTime = times[times.length - 1];
+
+        // Update KPIs from server totals (accurate Oracle COUNT)
+        set('kpiIn',     Number(data.totalEntries).toLocaleString());
+        set('kpiOut',    Number(data.totalExits).toLocaleString());
+        set('kpiInside', Number(data.currentlyInside).toLocaleString());
+
+        // Re-render (keeps current page/filters intact)
+        render();
+
+        // Flash showing how many new records arrived
+        showRefreshFlash(brandNew.length);
+
+    } catch (err) {
+        console.error('refreshDashboard error:', err);
+    }
+}
+
+function buildPills(){
+  const r=(id,items,key)=>{document.getElementById(id).innerHTML=items.map(v=>`<button class="pill${state.filters[key]===v?' active':''}" onclick="setFilter('${key}','${v}')">${v}</button>`).join('');};
+  r('catPills',['All',...CATS],'category');
+  r('statusPills',['All','Registered','Unregistered','Blacklisted'],'status');
+  r('dirPills',['All','IN','OUT'],'direction');
+}
+
+// ══════════════════════════════════════════════════
+// CLOCK
+// ══════════════════════════════════════════════════
+function tick(){
+  const now=new Date();
+  const days=['SUNDAY','MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY'];
+  const months=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+  const dd=String(now.getDate()).padStart(2,'0');
+  const mo=months[now.getMonth()];
+  const yy=now.getFullYear();
+  const hh=String(now.getHours()).padStart(2,'0');
+  const mm=String(now.getMinutes()).padStart(2,'0');
+  const ss=String(now.getSeconds()).padStart(2,'0');
+  document.getElementById('clockDate').textContent=`${days[now.getDay()]}, ${mo} ${dd}, ${yy}`;
+  document.getElementById('clockTime').textContent=`${hh}:${mm}:${ss}`;
+  document.getElementById('lastUpdated').textContent=`${hh}:${mm}:${ss}`;
+}
+setInterval(tick,1000);tick();
+
+// ══════════════════════════════════════════════════
+// CANVAS HELPERS
+// ══════════════════════════════════════════════════
+// Reads the live CSS variables so canvas drawing (which can't use
+// var() directly) still follows the current dark/light theme.
+function chartColors(){
+  const s = getComputedStyle(document.documentElement);
+  const v = (name, fallback) => (s.getPropertyValue(name) || '').trim() || fallback;
+  return {
+    gridFaint: v('--border', 'rgba(255,255,255,.05)'),
+    grid:      v('--border2', 'rgba(255,255,255,.08)'),
+    axisText:  v('--muted', '#6b7280'),
+    axisText2: v('--muted2', '#9ca3af'),
+    valueText: v('--text', '#f3f4f6'),
+    surface:   v('--surface', '#1D2127')
+  };
+}
+function prepCanvas(id){
+  const c=document.getElementById(id);if(!c)return null;
+  const dpr=window.devicePixelRatio||1;
+  const w=c.offsetWidth||c.parentElement.offsetWidth||400;
+  const h=c.offsetHeight||parseInt(c.getAttribute('height'))||200;
+  c.width=w*dpr;c.height=h*dpr;c.style.width=w+'px';c.style.height=h+'px';
+  const ctx=c.getContext('2d');ctx.scale(dpr,dpr);ctx.clearRect(0,0,w,h);
+  return{ctx,w,h};
+}
+function roundRect(ctx,x,y,w,h,r){
+  if(w<1||h<1)return;r=Math.min(r,w/2,h<0?0:h/2);
+  ctx.beginPath();ctx.moveTo(x+r,y);ctx.lineTo(x+w-r,y);ctx.quadraticCurveTo(x+w,y,x+w,y+r);
+  ctx.lineTo(x+w,y+h-r);ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);ctx.lineTo(x+r,y+h);
+  ctx.quadraticCurveTo(x,y+h,x,y+h-r);ctx.lineTo(x,y+r);ctx.quadraticCurveTo(x,y,x+r,y);ctx.closePath();
+}
+function drawGrid(ctx,x0,y0,cw,ch,steps,maxV){
+  const c=chartColors();
+  for(let i=0;i<=steps;i++){
+    const y=y0+ch-(i/steps)*ch;
+    ctx.strokeStyle=c.gridFaint;ctx.lineWidth=.6;ctx.beginPath();ctx.moveTo(x0,y);ctx.lineTo(x0+cw,y);ctx.stroke();
+    ctx.fillStyle=c.axisText;ctx.font='bold 12px Segoe UI';ctx.textAlign='right';
+    ctx.fillText(Math.round(i/steps*maxV),x0-6,y+4);
+  }
+}
+
+// ── HOURLY BAR
+function renderHourly(data){
+  const r=prepCanvas('chartHourly');if(!r)return;
+  const{ctx,w,h}=r;const pad={t:14,r:14,b:48,l:46};const cw=w-pad.l-pad.r,ch=h-pad.t-pad.b;
+  const c=chartColors();
+  const hrs=Array(24).fill(0).map(()=>({i:0,o:0}));
+  data.forEach(d=>{const hr=parseInt((d.time||'00').split(':')[0])||0;if(d.direction==='IN')hrs[hr].i++;else if(d.direction==='OUT')hrs[hr].o++;});
+  const maxV=Math.max(...hrs.map(h=>Math.max(h.i,h.o)),1);
+  drawGrid(ctx,pad.l,pad.t,cw,ch,4,maxV);
+  const bGrpW=cw/24,bW=bGrpW*.37;
+  hrs.forEach((hv,i)=>{
+    const x=pad.l+i*bGrpW+bGrpW/2;
+    if(hv.i>0){const bh=(hv.i/maxV)*ch;ctx.fillStyle='rgba(0,230,118,.85)';roundRect(ctx,x-bW-1,pad.t+ch-bh,bW,bh,3);ctx.fill();}
+    if(hv.o>0){const bh=(hv.o/maxV)*ch;ctx.fillStyle='rgba(255,82,82,.85)';roundRect(ctx,x+1,pad.t+ch-bh,bW,bh,3);ctx.fill();}
+    // Show hour number on every bar — smaller font to avoid overlap
+    ctx.fillStyle=c.axisText;ctx.font='bold 9px Segoe UI';ctx.textAlign='center';
+    ctx.fillText(String(i).padStart(2,'0'),x,pad.t+ch+18);
+    // Also draw a small tick on the axis
+    ctx.strokeStyle=c.grid;ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(x,pad.t+ch);ctx.lineTo(x,pad.t+ch+5);ctx.stroke();
+  });
+  ctx.strokeStyle=c.grid;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(pad.l,pad.t+ch);ctx.lineTo(pad.l+cw,pad.t+ch);ctx.stroke();
+  // Axis labels
+  ctx.fillStyle=c.axisText;ctx.font='bold 10px Segoe UI';
+  ctx.textAlign='center';ctx.fillText('Hour of Day  (00 – 23)',pad.l+cw/2,pad.t+ch+38);
+  ctx.save();ctx.translate(12,pad.t+ch/2);ctx.rotate(-Math.PI/2);
+  ctx.textAlign='center';ctx.fillText('Vehicle Count',0,0);ctx.restore();
+  // Store data for tooltip
+  window._hourlyData=hrs;
+}
+
+// ── DONUT
+function renderDonut(data){
+  const r=prepCanvas('chartDonut');if(!r)return;
+  const{ctx,w,h}=r;
+  const tc=chartColors();
+  const counts={};CATS.forEach(c=>counts[c]=0);data.forEach(d=>{if(counts[d.category]!==undefined)counts[d.category]++;});
+  const total=data.length||1;
+  const cx=w/2,cy=h/2,ro=Math.min(w,h)/2-18,ri=ro*.54;
+  let angle=-Math.PI/2;
+  const entries=CATS.map((c)=>({c,v:counts[c],color:CAT_COLOR_MAP[c]}));
+  entries.forEach(e=>{
+    if(e.v===0)return;
+    const slice=(e.v/total)*Math.PI*2;
+    ctx.beginPath();ctx.moveTo(cx,cy);ctx.arc(cx,cy,ro,angle,angle+slice);ctx.closePath();
+    ctx.fillStyle=e.color;ctx.fill();
+    if(slice>0.3){
+      const mid=angle+slice/2;const lr=(ro+ri)/2;
+      ctx.fillStyle='#fff';ctx.font='bold 13px Segoe UI';ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.fillText(e.v,cx+Math.cos(mid)*lr,cy+Math.sin(mid)*lr);
+    }
+    ctx.textBaseline='alphabetic';
+    ctx.beginPath();ctx.arc(cx,cy,ri,0,Math.PI*2);ctx.fillStyle=tc.surface;ctx.fill();
+    angle+=slice;
+  });
+  ctx.fillStyle=tc.valueText;ctx.font='bold 20px Segoe UI';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(total,cx,cy-7);
+  ctx.fillStyle=tc.axisText;ctx.font='12px Segoe UI';ctx.fillText('Total',cx,cy+12);ctx.textBaseline='alphabetic';
+  document.getElementById('donutLegend').innerHTML=entries.filter(e=>e.v>0).map(e=>`<span class="legend-item"><span class="legend-dot" style="background:${e.color}"></span>${e.c} (${e.v})</span>`).join('');
+}
+
+// ── PEAK HOURS
+function renderPeak(data){
+  const r=prepCanvas('chartPeak');if(!r)return;
+  const{ctx,w,h}=r;
+  const c=chartColors();
+  const hrs=Array(24).fill(0);data.forEach(d=>{const hv=parseInt((d.time||'00').split(':')[0])||0;hrs[hv]++;});
+  const ranked=hrs.map((v,i)=>({hr:i,v})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v).slice(0,8);
+  const maxV=Math.max(...ranked.map(x=>x.v),1);
+  const pad={t:12,r:80,b:12,l:56};const cw=w-pad.l-pad.r,ch=h-pad.t-pad.b;
+  const rowH=ch/Math.max(ranked.length,1),bH=Math.min(rowH*.65,26);
+  ranked.forEach((item,i)=>{
+    const y=pad.t+i*rowH+(rowH-bH)/2,bw=(item.v/maxV)*cw;
+    ctx.fillStyle=c.gridFaint;roundRect(ctx,pad.l,y,cw,bH,4);ctx.fill();
+    if(bw>0){
+      const g=ctx.createLinearGradient(pad.l,0,pad.l+bw,0);
+      g.addColorStop(0,'rgba(0,230,118,.95)');g.addColorStop(1,'rgba(77,159,255,.6)');
+      ctx.fillStyle=g;roundRect(ctx,pad.l,y,bw,bH,4);ctx.fill();
+    }
+    ctx.fillStyle=c.axisText2;ctx.font='bold 12px Segoe UI';ctx.textAlign='right';ctx.fillText(String(item.hr).padStart(2,'0')+':00',pad.l-8,y+bH/2+5);
+    ctx.fillStyle=c.valueText;ctx.font='bold 13px Segoe UI';ctx.textAlign='left';ctx.fillText(item.v,pad.l+bw+8,y+bH/2+5);
+  });
+  ctx.fillStyle=c.axisText;ctx.font='bold 10px Segoe UI';ctx.textAlign='center';
+  ctx.fillText('← Vehicle Count →',pad.l+cw/2,h-3);
+  window._peakData=ranked;
+}
+
+// ══════════════════════════════════════════════════
+// KPIs & BANNER
+// ══════════════════════════════════════════════════
+function updateKPIs(data){
+  const inC=data.filter(d=>d.direction==='IN').length;
+  const outC=data.filter(d=>d.direction==='OUT').length;
+  const inside=Math.max(inC-outC,0);
+  const black=data.filter(d=>d.status==='Blacklisted').length;
+  const unreg=data.filter(d=>d.status==='Unregistered').length;
+  set('kpiIn',inC.toLocaleString());
+  set('kpiOut',outC.toLocaleString());
+  set('kpiInside',inside.toLocaleString());
+  set('kpiBlack',black);set('kpiUnreg',unreg);
+  // Security card styling
+  const sc=document.getElementById('secCardBlack');
+  sc.className='sec-card'+(black>0?' crit':' ok');
+  const su=document.getElementById('secCardUnreg');
+  su.className='sec-card'+(unreg>0?' warn':' ok');
+  // Alert banner
+  const incidents=black+unreg;
+  const banner=document.getElementById('alertBanner');
+  const at=document.getElementById('alertText');
+  const ai=document.getElementById('alertIcon');
+  if(incidents>0){
+    banner.className='alert-banner alert';ai.textContent='⚠';
+    at.textContent=`⚠ ${incidents} Vehicle${incidents>1?'s':''} Require Immediate Security Attention`;
+    at.className='alert-text alert';
+  }else{
+    banner.className='alert-banner normal';ai.textContent='✓';
+    at.textContent='✓ All Systems Normal — No Security Incidents Detected';
+    at.className='alert-text normal';
+  }
+}
+
+// ══════════════════════════════════════════════════
+// CATEGORY CARDS
+// ══════════════════════════════════════════════════
+function updateCatCards(data){
+    const el = document.getElementById('catCards');
+
+    el.innerHTML = CATS.map((cat, ci) => {
+
+        const rows = data.filter(d => d.category === cat);
+        const inC = rows.filter(d => d.direction === 'IN').length;
+        const outC = rows.filter(d => d.direction === 'OUT').length;
+        const inside = Math.max(inC - outC, 0);
+
+        return `
+        <div class="cat-card"
+             onclick="showCategorySummary('${cat}')"
+             style="
+                cursor:pointer;
+                border:${state.selectedCategory===cat
+                    ? `2px solid ${CAT_COLOR_MAP[cat]}`
+                    : '1px solid var(--border)'};
+             ">
+
+            <div class="cat-icon-row">
+                <div class="cat-icon-wrap">${CAT_ICON_MAP[cat]}</div>
+                <span class="cat-name">${cat}</span>
+            </div>
+
+            <div class="cat-stats">
+                <div>
+                    <div class="cat-stat-label">On-Site</div>
+                    <div class="cat-stat-val green">${inside}</div>
+                </div>
+
+                <div style="text-align:right">
+                    <div class="cat-stat-label" style="opacity:.5">Total</div>
+                    <div class="cat-stat-val dim">${rows.length}</div>
+                </div>
+
+                <div>
+                    <div class="cat-stat-label" style="opacity:.5">IN</div>
+                    <div class="cat-stat-val dim">${inC}</div>
+                </div>
+
+                <div style="text-align:right">
+                    <div class="cat-stat-label" style="opacity:.5">OUT</div>
+                    <div class="cat-stat-val dim">${outC}</div>
+                </div>
+            </div>
+
+        </div>`;
+    }).join('');
+}
+
+
+
+// ══════════════════════════════════════════════════
+// CATEGORY SUMMARY TABLE
+// ══════════════════════════════════════════════════
+function updateCatTable(data) {
+
+  let cats = CATS;
+
+  if (state.selectedCategory) {
+    cats = [state.selectedCategory];
+  }
+
+  document.getElementById('catSummaryTable').innerHTML =
+    cats.map(cat => {
+
+      const rows = data.filter(d => d.category === cat);
+
+      const inC = rows.filter(d => d.direction === 'IN').length;
+      const outC = rows.filter(d => d.direction === 'OUT').length;
+      const inside = Math.max(inC - outC, 0);
+
+      // Added class="right" to these four cells
+      return `
+        <tr>
+          <td style="color:${CAT_COLOR_MAP[cat]}">${cat}</td>
+          <td class="right">${rows.length}</td>
+          <td class="right">${inC}</td>
+          <td class="right">${outC}</td>
+          <td class="right">${inside}</td>
+        </tr>
+      `;
+    }).join('');
+}
+
+function showCategorySummary(cat) {
+
+  if (state.selectedCategory === cat) {
+    state.selectedCategory = null; // unselect
+  } else {
+    state.selectedCategory = cat;  // select
+  }
+
+  applyFilters(); // IMPORTANT: not render()
+}
+// ══════════════════════════════════════════════════
+// ALERT FEED
+// ══════════════════════════════════════════════════
+function updateAlertFeed(data){
+
+    const anomalies = data.filter(
+        d => d.status === 'Blacklisted' ||
+             d.status === 'Unregistered'
+    );
+
+    const badge = document.getElementById('anomalyCount');
+
+    if(!badge){
+        console.error('Missing HTML element: anomalyCount');
+        return;
+    }
+
+    badge.textContent =
+        `${anomalies.length} incident${anomalies.length !== 1 ? 's' : ''}`;
+
+    badge.style.background =
+        anomalies.length > 0
+        ? 'rgba(255,82,82,.12)'
+        : 'rgba(0,230,118,.12)';
+
+    badge.style.color =
+        anomalies.length > 0
+        ? '#FF5252'
+        : '#00E676';
+
+    badge.style.borderColor =
+        anomalies.length > 0
+        ? 'rgba(255,82,82,.2)'
+        : 'rgba(0,230,118,.2)';
+
+    const feed = document.getElementById('alertFeed');
+
+    if(!feed){
+        console.error('Missing HTML element: alertFeed');
+        return;
+    }
+
+    if(anomalies.length === 0){
+        feed.innerHTML =
+            `<div style="padding:24px 18px;text-align:center;color:#00E676;font-size:13px;font-weight:700">
+                ✓ No incidents in current filter
+            </div>`;
+        return;
+    }
+
+    feed.innerHTML = anomalies.slice(0,8).map(d => `
+        <div class="alert-feed-item">
+            <div>
+                <div class="alert-plate">
+                    ${d.plate}
+                    <span class="alert-sev-dot ${d.status === 'Blacklisted' ? 'crit' : 'warn'}"></span>
+                </div>
+                <div class="alert-type">
+                    ${d.status === 'Blacklisted'
+                        ? 'Blacklisted Vehicle'
+                        : 'Unregistered Entry'}
+                    · ${d.category}
+                </div>
+            </div>
+
+            <div style="text-align:right">
+                <div class="alert-time">${d.time}</div>
+                <div style="font-size:10px;color:var(--muted);margin-top:3px;font-weight:600">
+                    ${d.date}
+                </div>
+            </div>
+        </div>
+    `).join('');
+}
+
+// ══════════════════════════════════════════════════
+// RECORDS TABLE
+// ══════════════════════════════════════════════════
+function updateDataTable(data){
+  const total=data.length,pages=Math.max(1,Math.ceil(total/state.perPage));
+  if(state.page>=pages)state.page=0;
+  const start=state.page*state.perPage,slice=data.slice(start,start+state.perPage);
+  const stPill=s=>s==='Registered'?'<span class="status-pill sp-reg">✓ '+s+'</span>':s==='Unregistered'?'<span class="status-pill sp-unreg">⚠ '+s+'</span>':'<span class="status-pill sp-black">🚫 '+s+'</span>';
+  document.getElementById('dataTable').innerHTML=slice.length===0
+    ?'<tr><td colspan="7" style="text-align:center;padding:22px;color:var(--muted);font-size:13px">No records match current filters</td></tr>'
+    :slice.map((d,i)=>`<tr>
+        <td style="color:var(--muted);font-size:12px">${start+i+1}</td>
+        <td class="plate-mono">${d.plate}</td>
+        <td class="cat-name-cell">${d.category}</td>
+        <td style="font-size:13px">${d.displayDate}</td>
+        <td style="font-family:'Courier New',monospace;font-size:13px">${d.time}</td>
+        <td><span class="dir-pill ${d.direction==='IN'?'dp-in':'dp-out'}">${d.direction}</span></td>
+        <td>${stPill(d.status)}</td>
+      </tr>`).join('');
+  document.getElementById('pageInfo').textContent=`Showing ${start+1}–${Math.min(start+state.perPage,total)} of ${total}`;
+  document.getElementById('prevBtn').disabled=state.page===0;
+  document.getElementById('nextBtn').disabled=state.page>=pages-1;
+  const pb=document.getElementById('pageBtns'),maxP=5,s2=Math.max(0,Math.min(state.page-2,pages-maxP));
+  pb.innerHTML=Array.from({length:Math.min(maxP,pages)},(_,i)=>{const p=s2+i;return`<button class="page-btn${p===state.page?' active':''}" onclick="goPage(${p})">${p+1}</button>`;}).join('');
+}
+function changePage(d){state.page=Math.max(0,state.page+d);updateDataTable(state.filtered);}
+function goPage(p){state.page=p;updateDataTable(state.filtered);}
+
+// ══════════════════════════════════════════════════
+// COUNTS
+// ══════════════════════════════════════════════════
+function updateCounts(data){
+
+  const recordBadge = document.getElementById('recordBadge');
+  const footerCount = document.getElementById('footerCount');
+
+  if(recordBadge){
+    recordBadge.textContent = data.length + ' records';
+  } else {
+    console.error('Missing element: recordBadge');
+  }
+
+  if(footerCount){
+    footerCount.textContent =
+      state.raw.length + ' total loaded · ' + data.length + ' shown';
+  } else {
+    console.error('Missing element: footerCount');
+  }
+}
+
+// ══════════════════════════════════════════════════
+// RENDER
+// ══════════════════════════════════════════════════
+function set(id,val){
+    const el = document.getElementById(id);
+
+    if(!el){
+        console.error('MISSING ELEMENT:', id);
+        return;
+    }
+
+    el.textContent = val;
+}function render(){
+  const d=state.filtered;
+  buildPills();updateKPIs(d);updateCatCards(d);updateCatTable(d);updateAlertFeed(d);updateDataTable(d);updateCounts(d);
+  setTimeout(()=>{renderHourly(d);renderDonut(d);renderPeak(d);updateBarChart(d);},0);
+}
+
+// ══════════════════════════════════════════════════
+// FILE UPLOAD
+// ══════════════════════════════════════════════════
+
+function exportCSV(){
+  const headers='Date,Time,Plate,Category,Direction,Status';
+  const rows=state.filtered.map(d=>`${d.date},${d.time},${d.plate},${d.category},${d.direction},${d.status}`);
+  const a=document.createElement('a');a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(headers+'\n'+rows.join('\n'));a.download='ANPR_export.csv';a.click();
+}
+
+let resizeTimer;
+window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{renderHourly(state.filtered);renderDonut(state.filtered);renderPeak(state.filtered);updateBarChart(state.filtered);},200);});
+document.addEventListener('DOMContentLoaded', () => {
+
+    const dateInput = document.getElementById('dateInput');
+    const today = new Date();
+    const todayStr =
+        today.getFullYear() + "-" +
+        String(today.getMonth() + 1).padStart(2, "0") + "-" +
+        String(today.getDate()).padStart(2, "0");
+
+    // Set From date to today; hide the old single-date input
+    const dfEl = document.getElementById('dateFrom');
+    if (dfEl) dfEl.value = todayStr;
+    if (dateInput) dateInput.value = todayStr;
+
+    window._lastLoadedDate = todayStr;
+    loadDashboard(todayStr);
+
+
+    // ── Auto-refresh ────────────────────────────────────────────
+    const REFRESH_INTERVAL = 40; // seconds — change to adjust
+
+    // Add pulse keyframe
+    const rfStyle = document.createElement('style');
+    rfStyle.textContent = '@keyframes refreshPulse{0%,100%{opacity:1}50%{opacity:0.25}}';
+    document.head.appendChild(rfStyle);
+
+    // Create countdown badge (attached to last .submit-btn so it
+    // stays after SUBMIT regardless of DOM order)
+    const allBtns = document.querySelectorAll('.submit-btn');
+    const submitBtn = allBtns[allBtns.length - 1];
+    if (submitBtn && !document.getElementById('refreshBadge')) {
+        const badge = document.createElement('span');
+        badge.id = 'refreshBadge';
+        badge.title = 'Auto-refreshes every ' + REFRESH_INTERVAL + 's';
+        badge.style.cssText = [
+            'display:inline-flex','align-items:center','gap:5px',
+            'background:var(--surface2)','border:1px solid var(--border2)',
+            'border-radius:20px','padding:4px 11px','font-size:11px',
+            'color:var(--muted2)','font-family:inherit','margin-left:8px',
+            'cursor:default','vertical-align:middle','letter-spacing:0.3px'
+        ].join(';');
+        badge.innerHTML =
+            '<span style="width:7px;height:7px;border-radius:50%;background:#4caf50;display:inline-block;animation:refreshPulse 1.2s infinite"></span>' +
+            '&nbsp;<span id="refreshCount">' + REFRESH_INTERVAL + 's</span>';
+        submitBtn.insertAdjacentElement('afterend', badge);
+    }
+
+    // Single IIFE with its own private sLeft — never conflicts with
+    // the clock's setInterval. sLeft and refreshCount are always in sync
+    // because only this one interval ever writes to refreshCount.
+    (function(){
+        let sLeft = REFRESH_INTERVAL;
+        setInterval(function(){
+            sLeft--;
+            const el = document.getElementById('refreshCount');
+            if (el) el.textContent = sLeft + 's';
+            if (sLeft <= 0) {
+                sLeft = REFRESH_INTERVAL;
+                // Skip if login overlay still visible
+                if (document.getElementById('loginOverlay')) return;
+                // Use dateInput value (specific date) if set,
+                // otherwise use today's date
+                // Always use the date the user last searched —
+                // never fall back to dateInput which may show today (no data)
+                const targetDate = window._lastLoadedDate || '';
+                if (!targetDate) return;
+                // Use _lastLoadedDate (the date user searched),
+                // never today's date which may have no data.
+                console.log('Auto-refresh → checking for new records on', targetDate);
+                refreshDashboard();
+            }
+        }, 1000);
+    })();
+
+});
+let _barChartInst = null;
+function updateBarChart(data){
+    const el = document.getElementById('barChart');
+    if(!el) return;
+    const tc = chartColors();
+    const cats   = [...new Set((data||[]).map(d=>d.category).filter(Boolean))].sort();
+    const inArr  = cats.map(c=>data.filter(d=>d.category===c&&d.direction==='IN').length);
+    const outArr = cats.map(c=>data.filter(d=>d.category===c&&d.direction==='OUT').length);
+    if(_barChartInst){
+        _barChartInst.data.labels=cats;
+        _barChartInst.data.datasets[0].data=inArr;
+        _barChartInst.data.datasets[1].data=outArr;
+        // Re-apply current theme colors in case dark/light was toggled
+        // since this chart was created (Chart.js caches its options).
+        const o=_barChartInst.options;
+        o.plugins.legend.labels.color=tc.axisText2;
+        o.scales.x.ticks.color=tc.axisText2;
+        o.scales.x.grid.color=tc.gridFaint;
+        o.scales.x.title.color=tc.axisText;
+        o.scales.y.ticks.color=tc.axisText2;
+        o.scales.y.grid.color=tc.gridFaint;
+        o.scales.y.title.color=tc.axisText;
+        _barChartInst.update();return;
+    }
+    _barChartInst = new Chart(el,{
+        type:'bar',
+        data:{
+            labels:cats,
+            datasets:[
+                {label:'Entries (IN)', data:inArr,
+                 backgroundColor:'rgba(0,230,118,.75)',borderColor:'#00e676',borderWidth:1,borderRadius:5},
+                {label:'Exits (OUT)', data:outArr,
+                 backgroundColor:'rgba(255,82,82,.75)',borderColor:'#ff5252',borderWidth:1,borderRadius:5}
+            ]
+        },
+        options:{
+            responsive:true,
+            interaction:{mode:'index',intersect:false},
+            plugins:{
+                legend:{labels:{color:tc.axisText2,font:{size:12}}},
+                tooltip:{
+                    backgroundColor:'rgba(22,27,34,.97)',
+                    titleColor:'#00e676',bodyColor:'#e6edf3',
+                    borderColor:'rgba(0,230,118,.3)',borderWidth:1,padding:10,
+                    callbacks:{
+                        title: i=>'Category: '+i[0].label,
+                        label: i=>' '+i.dataset.label+': '+i.raw+' vehicles',
+                        afterBody: i=>{const t=i.reduce((s,x)=>s+x.raw,0);return['─────────────',' Total: '+t+' vehicles'];}
+                    }
+                }
+            },
+            scales:{
+                x:{
+                    ticks:{color:tc.axisText2,font:{size:12}},
+                    grid:{color:tc.gridFaint},
+                    title:{display:true,text:'Vehicle Category',color:tc.axisText,font:{size:12,weight:'bold'}}
+                },
+                y:{
+                    beginAtZero:true,
+                    ticks:{color:tc.axisText2,font:{size:12}},
+                    grid:{color:tc.gridFaint},
+                    title:{display:true,text:'Number of Vehicles',color:tc.axisText,font:{size:12,weight:'bold'}}
+                }
+            }
+        }
+    });
+}
+</script>
+
+
+
+<script id="hmScript">
+// ══════════════════════════════════════════════════
+// SHARED TOOLTIP
+// ══════════════════════════════════════════════════
+function showTip(e, html){
+    const t=document.getElementById('cvTip');
+    if(!t)return;
+    t.innerHTML=html;t.style.display='block';
+    moveTip(e);
+}
+function hideTip(){ const t=document.getElementById('cvTip');if(t)t.style.display='none'; }
+function moveTip(e){
+    const t=document.getElementById('cvTip');if(!t||t.style.display==='none')return;
+    const pad=12,W=t.offsetWidth||180,H=t.offsetHeight||80;
+    let x=e.clientX+pad, y=e.clientY-pad-H;
+    if(x+W>window.innerWidth-8)  x=e.clientX-W-pad;
+    if(y<8)                       y=e.clientY+pad;
+    t.style.left=x+'px'; t.style.top=y+'px';
+}
+document.addEventListener('mousemove',moveTip);
+
+// ══════════════════════════════════════════════════
+// CANVAS CHART TOOLTIPS
+// ══════════════════════════════════════════════════
+
+// Hourly chart — attach after each render (data stored in window._hourlyData)
+(function(){
+    const orig = window.renderHourly;
+    if(!orig) return;
+    window.renderHourly = function(data){
+        orig(data);
+        const c=document.getElementById('chartHourly');
+        if(!c) return;
+        c.onmousemove=function(e){
+            const hrs=window._hourlyData;if(!hrs)return;
+            const rect=c.getBoundingClientRect();
+            const mx=e.clientX-rect.left;
+            const w=c.offsetWidth;
+            const pad={l:48,r:16};const cw=w-pad.l-pad.r;
+            const hr=Math.floor((mx-pad.l)/(cw/24));
+            if(hr<0||hr>23){hideTip();return;}
+            const hv=hrs[hr]||{i:0,o:0};
+            showTip(e,
+                '<b style="color:#00e676">'+String(hr).padStart(2,'0')+':00 – '+String(hr).padStart(2,'0')+':59</b><br>'+
+                '🟢 IN: <b>'+hv.i+'</b><br>'+
+                '🔴 OUT: <b>'+hv.o+'</b><br>'+
+                '⚪ Total: <b>'+(hv.i+hv.o)+'</b>'
+            );
+        };
+        c.onmouseleave=hideTip;
+    };
+})();
+
+// Peak chart tooltip
+(function(){
+    const orig = window.renderPeak;
+    if(!orig) return;
+    window.renderPeak = function(data){
+        orig(data);
+        const c=document.getElementById('chartPeak');
+        if(!c) return;
+        c.onmousemove=function(e){
+            const ranked=window._peakData;if(!ranked||!ranked.length){hideTip();return;}
+            const rect=c.getBoundingClientRect();
+            const my=e.clientY-rect.top;
+            const h=c.offsetHeight;
+            const pad={t:12,b:12};const ch=h-pad.t-pad.b;
+            const rowH=ch/ranked.length;
+            const idx=Math.floor((my-pad.t)/rowH);
+            if(idx<0||idx>=ranked.length){hideTip();return;}
+            const item=ranked[idx];
+            showTip(e,
+                '<b style="color:#00e676">'+String(item.hr).padStart(2,'0')+':00</b><br>'+
+                '⚪ Vehicles: <b>'+item.v+'</b>'
+            );
+        };
+        c.onmouseleave=hideTip;
+    };
+})();
+
+// Donut chart tooltip
+(function(){
+    const orig = window.renderDonut;
+    if(!orig) return;
+    window.renderDonut = function(data){
+        orig(data);
+        window._donutData = data;
+        const c = document.getElementById('chartDonut');
+        if(!c) return;
+        c.onmousemove = function(e){
+            const d = window._donutData;
+            if(!d || !d.length){ hideTip(); return; }
+
+            const rect = c.getBoundingClientRect();
+            // Use the canvas's actual pixel dimensions (not CSS size)
+            // so the hit-test matches what was drawn exactly.
+            const scaleX = c.width  / c.offsetWidth;
+            const scaleY = c.height / c.offsetHeight;
+            const mx = (e.clientX - rect.left) * scaleX;
+            const my = (e.clientY - rect.top)  * scaleY;
+            const w  = c.width, h = c.height;
+            const cx = w/2, cy = h/2;
+            const ro = Math.min(w,h)/2 - 18;
+            const ri = ro * 0.54;
+
+            const dx = mx - cx, dy = my - cy;
+            const dist = Math.sqrt(dx*dx + dy*dy);
+            if(dist < ri || dist > ro){ hideTip(); return; }
+
+            // renderDonut starts at -Math.PI/2 and uses CATS in order
+            // — must match exactly or the slice boundaries are wrong.
+            const total = d.length || 1;
+            const counts = {};
+            CATS.forEach(c2 => counts[c2] = 0);
+            d.forEach(r => { if(counts[r.category] !== undefined) counts[r.category]++; });
+
+            let angle = -Math.PI/2; // same start as renderDonut
+            for(const cat of CATS){
+                const cnt = counts[cat];
+                if(cnt === 0) continue; // renderDonut skips zero slices
+                const slice = (cnt / total) * Math.PI * 2;
+
+                // Compute mouse angle in same reference frame
+                let mouseAngle = Math.atan2(dy, dx);
+                // Normalise to [startAngle, startAngle + 2π)
+                while(mouseAngle < angle) mouseAngle += Math.PI * 2;
+                while(mouseAngle > angle + Math.PI * 2) mouseAngle -= Math.PI * 2;
+
+                if(mouseAngle >= angle && mouseAngle < angle + slice){
+                    const pct = ((cnt / total) * 100).toFixed(1);
+                    showTip(e,
+                        '<b style="color:#00e676">' + cat + '</b><br>' +
+                        'Count: <b>' + cnt + '</b><br>' +
+                        'Share: <b>' + pct + '%</b>'
+                    );
+                    return;
+                }
+                angle += slice;
+            }
+            hideTip();
+        };
+        c.onmouseleave = hideTip;
+    };
+})();
+
+// ══════════════════════════════════════════════════
+// HEATMAP
+
+function showHmTip(e,el){
+    const hr=el.dataset.hr, row=el.dataset.row;
+    const inV=el.dataset.in, outV=el.dataset.out, tot=el.dataset.total;
+    showTip(e,
+        `<b style="color:#00e676">${String(hr).padStart(2,'0')}:00 – ${String(hr).padStart(2,'0')}:59</b>`+
+        `<span style="color:#6b7280;font-size:11px"> (${row})</span><br>`+
+        `🟢 IN: <b>${inV}</b><br>`+
+        `🔴 OUT: <b>${outV}</b><br>`+
+        `⚪ Total: <b>${tot}</b>`
+    );
+}
+</script>
+
+<script id="loginScript">
+const L_USERS = [
+  { username: 'admin',    password: 'arl2025'  },
+  { username: 'operator', password: 'anpr1234' }
+];
+document.addEventListener('keydown', e => {
+  const ov = document.getElementById('loginOverlay');
+  if (e.key === 'Enter' && ov && !ov.classList.contains('hidden')) lSubmit();
+});
+function lTogglePw() {
+  const p = document.getElementById('lPass');
+  const i = document.getElementById('lEyeIcon');
+  if (p.type === 'password') {
+    p.type = 'text';
+    i.innerHTML = '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/>';
+  } else {
+    p.type = 'password';
+    i.innerHTML = '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>';
+  }
+}
+function lSubmit() {
+  const user = document.getElementById('lUser').value.trim();
+  const pass = document.getElementById('lPass').value;
+  const err  = document.getElementById('lError');
+  if (!user || !pass) {
+    err.textContent = 'Please enter username and password';
+    err.style.display = 'block';
+    return;
+  }
+  const ok = L_USERS.find(c => c.username === user && c.password === pass);
+  if (ok) {
+    err.style.display = 'none';
+    const ov = document.getElementById('loginOverlay');
+    ov.classList.add('hidden');
+    setTimeout(() => ov.remove(), 450);
+  } else {
+    err.textContent = 'Invalid username or password';
+    err.style.display = 'block';
+    document.getElementById('lPass').value = '';
+    document.getElementById('lPass').focus();
+  }
+}
+</script>
+
+</body>
+</html>
